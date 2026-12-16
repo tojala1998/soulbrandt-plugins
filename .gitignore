@@ -1,0 +1,6 @@
+# build output next to the sources; the published builds are in each plugin's dist folder
+*/noburden.dll
+*/noburden.json
+*.lib
+*.exp
+*.pdb

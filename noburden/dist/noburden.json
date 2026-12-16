@@ -1,0 +1,9 @@
+﻿{
+    "plugin":  "noburden",
+    "itemBurdenLimit":  9999,
+    "herculeanRingId":  101,
+    "herculeanStrBonus":  5,
+    "strCap":  99,
+    "twoHandStrMultiplier":  1.5,
+    "dllSha256":  "d605045150b8cc1c6453b8a1f23cdd6dc5be1380f814a08efef1a769741124c1"
+}
