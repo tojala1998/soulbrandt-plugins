@@ -5,6 +5,7 @@ Native plugins for [Soulbrandt](https://github.com/JonathanDC64/Soulbrandt), the
 | Plugin | What it does | Disc |
 |---|---|---|
 | [noburden](noburden/) | Removes the item-burden limit. The Ring of Herculean Strength gives +5 Strength instead. | US (BLUS30443) |
+| [btpaddles](btpaddles/) | Makes a DualSense Edge's back paddles and Fn buttons (and the mute button) work over Bluetooth. | Any |
 
 ## Using a plugin
 Soulbrandt 0.2.2 or later loads plugins listed in your mod profile (`%LOCALAPPDATA%\Soulbrandt\mods\soulbrandt.me3`), once you allow each one in the game's Mods screen. Each plugin's README has the exact steps.
