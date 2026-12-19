@@ -1,7 +1,7 @@
 # Builds spectate.dll with clang: the one Soulbrandt's setup downloaded (found by itself), clang on PATH, or -Clang.
 # -TestTools builds the test version: F8 watches the other player (or, alone, the nearest enemy) while alive, F9 moves
-# to the next enemy out, a death with nobody else standing follows the nearest enemy, and the counters are logged every
-# 30 frames. The keys are read even when the game isn't in front, so keep that version for testing.
+# to the next enemy out, a death with nobody else standing follows the nearest enemy, any death counts (not only one in
+# a boss fight), and the counters are logged every 30 frames. The keys are read even when the game isn't in front, so keep that version for testing.
 # -Install copies the DLL to %LOCALAPPDATA%\Soulbrandt\plugins\spectate\. The mod profile (mods\soulbrandt.me3) may
 # list other mods, so this script never edits it: it prints the lines to add.
 # The plugin uses no C library, so nothing but ..\include\des_plugin.h is needed (and, for -TestTools, user32's
@@ -30,7 +30,7 @@ if ($TestTools) {
     $u32 = Join-Path $obj 'user32.lib'
     & $lld /lib "/def:$(Join-Path $here 'user32.def')" /machine:x64 "/out:$u32" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "lld-link /lib failed ($LASTEXITCODE)" }
-    $extra = @('-DSOLO_TEST=1', '-DTEST_KEYS=1', '-DVERBOSE=1', $u32)
+    $extra = @('-DSOLO_TEST=1', '-DTEST_KEYS=1', '-DVERBOSE=1', '-DBOSS_ONLY=0', $u32)
 }
 & $clang --target=x86_64-pc-windows-msvc -O2 -shared -ffreestanding -fno-stack-protector -fno-math-errno `
     -Wall -Wextra -Werror -nostdlib -fuse-ld=lld "-Wl,/noentry" "-Wl,/Brepro" "-I$inc" -o $out `
