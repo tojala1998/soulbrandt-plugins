@@ -1,7 +1,7 @@
 # spectate: watch your partner after you die in co-op (Soulbrandt plugin)
 
 ## Description
-In [Soulbrandt](https://github.com/JonathanDC64/Soulbrandt)'s seamless co-op, a player who dies in a boss fight sits looking at their own body until the fight ends. With spectate, once you are dead the camera follows the other player instead, using the game's own camera: you turn it around them with the right stick, R3 resets it behind them, and lock-on picks targets around them. Their surroundings are drawn and lit. When you are back (respawn, the boss dying, a warp or a load), or they go down too, the camera is yours again.
+In [Soulbrandt](https://github.com/JonathanDC64/Soulbrandt)'s seamless co-op, a player who dies in a boss fight sits looking at their own body until the fight ends. With spectate, if you die during a boss fight the camera follows the other player instead, using the game's own camera: you turn it around them with the right stick, R3 resets it behind them, and lock-on picks targets around them. Their surroundings are drawn and lit. When you are back (respawn, the boss dying, a warp or a load), or they go down too, the camera is yours again.
 
 It changes nothing you could keep: no HP, flags, saves or network traffic. The other player needs nothing for you to watch them, but co-op asks for the same plugins on both sides, and with it they can watch you too.
 
@@ -15,12 +15,12 @@ It changes nothing you could keep: no HP, flags, saves or network traffic. The o
    ```
    If it doesn't exist and your `mods` folder has no mods in `load_order.txt`, copy [`dist/soulbrandt.me3.example`](dist/soulbrandt.me3.example) to `mods\soulbrandt.me3`. If you use mods through `load_order.txt`, read step 3 of [noburden's README](../noburden/README.md#installation-instructions) first: once a `soulbrandt.me3` exists, Soulbrandt ignores `load_order.txt`.
 3. Start the game, open **Mods** (F1 or Settings > Mods), select **spectate.dll** under Plugins and choose **I trust it**. Restart the game.
-4. Check `%LOCALAPPDATA%\Soulbrandt\logs\des.log` for `[plugin] spectate: v1.0.0 loaded`. After a death in co-op it logs `started: following the other player's character` and, when you are back, `stopped`.
+4. Check `%LOCALAPPDATA%\Soulbrandt\logs\des.log` for `[plugin] spectate: v1.1.0 loaded`. After a death in a co-op boss fight it logs `started: following the other player's character` and, when you are back, `stopped`.
 
 To uninstall: remove the two `[[natives]]` lines and delete the `plugins\spectate` folder.
 
 ## Main features
-- **The game's own follow camera** on your partner, about a second after you die: right-stick orbit, camera collision, R3 reset.
+- **The game's own follow camera** on your partner, about a second after you die in a boss fight (from the boss's health bar to its death; a death anywhere else is left alone, since you're back within seconds): right-stick orbit, camera collision, R3 reset.
 - **Their surroundings drawn**, and **lock-on around them**.
 - **Hands back cleanly** when you are back, when they go down or leave, and on any load.
 - Nothing changes while you are alive, or when nobody else is standing.

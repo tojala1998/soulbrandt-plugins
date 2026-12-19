@@ -1,7 +1,10 @@
-/* spectate.c: a native Soulbrandt plugin (docs/143 section 8). v1.0.0 (see README.md).
+/* spectate.c: a native Soulbrandt plugin (docs/143 section 8). v1.1.0 (see README.md).
  *
  * While the local player is dead in seamless co-op and another player stands, the game's own camera follows that
- * player, and the map around them is drawn. When the local player is back, or the other player is gone or dead,
+ * player, and the map around them is drawn. Only for a death in a boss fight (as the game's own watch: a death
+ * elsewhere comes back within seconds anyway): Soulbrandt's scripts set event flag 19994 from the boss's health bar
+ * to its clearing (des_seamless_scripts.cpp's boss_fight), a flag past the game's last, which the setter 0x005086F8
+ * ignores; a hook on that setter sees it. When the local player is back, or the other player is gone or dead,
  * everything is the game's again.
  *
  * How (all from the recompiled BLUS30443 code; Soulbrandt docs/41 section 2.1 for the camera):
@@ -43,10 +46,15 @@ int _fltused = 0;
 #define CAM_UPDATE  0x00115370u   /* the camera manager's update: r3 manager, r5 the character, r7 stick on, f1 dt */
 #define MAP_MASKS   0x00350A50u   /* the map manager's display-mask rebuild: r3 the map manager */
 #define LOCK_UPDATE 0x00384210u   /* the lock-on update: r3 the lock-on manager, f1 dt */
+#define FLAG_SET    0x005086F8u   /* the event flags' set: r3 the flags, r4 the flag, r5 the value */
+#define FIGHT_FLAG  19994u        /* Soulbrandt's boss-fight marker: on with the boss's health bar, off at its clearing */
 
 #define CHR_HP      0x3C4u        /* the character's HP (int) */
 #define CHR_HIT     0x3A4u        /* the hit (collision part) the character stands on */
 #define START_DELAY 60u           /* frames between the death and taking the camera */
+#ifndef BOSS_ONLY
+#define BOSS_ONLY   1             /* only for a death in a boss fight */
+#endif
 #define FOLLOW_MAP  1             /* draw the other player's surroundings while spectating */
 #ifndef SOLO_TEST
 #define SOLO_TEST   0             /* with no other player standing, follow the nearest living enemy (testing alone) */
@@ -62,14 +70,14 @@ int _fltused = 0;
 #ifndef VERBOSE
 #define VERBOSE     0             /* log the counters every 30 frames while spectating (testing) */
 #endif
-#define VERSION     "1.0.0"
+#define VERSION     "1.1.0"
 
 #if TEST_KEYS
 __declspec(dllimport) short __stdcall GetAsyncKeyState(int vKey);   /* user32 (user32.lib made from user32.def) */
 #endif
 
 static const des_plugin_api* A;
-static des_game_fn s_orig_cam, s_orig_map, s_orig_lock;
+static des_game_fn s_orig_cam, s_orig_map, s_orig_lock, s_orig_flag;
 
 /* ---- guest memory ---- */
 static int word_ok(u32 a)
@@ -145,6 +153,9 @@ static u32 nearest_enemy(u32 me, float min_d2, float range)
 
 /* ---- state, set by the frame call and read by the hooks (all on the game's main thread) ---- */
 static int s_active, s_solo;
+static int s_fight;           /* a boss fight is on in this game (FIGHT_FLAG), until it's over, a load or a revival */
+static int s_fight_death;     /* the player died while it was on */
+static int s_was_dead;        /* the player was dead (for the revival) */
 static u32 s_me, s_friend;
 static unsigned s_frames, s_dead, s_logged;
 static unsigned s_cam_swaps, s_cam_other, s_map_adds, s_map_skips;
@@ -173,8 +184,14 @@ static void frame(void* user)
     (void)user;
     s_frames++;
     const u32 me = player_chr();
-    if (!word_ok(me)) { stop("the player's character is gone"); return; }
+    if (!word_ok(me)) { stop("the player's character is gone"); s_fight = 0; s_was_dead = 0; return; }
     const int hp = (int)rd(me + CHR_HP);
+    if (hp > 0 && s_was_dead) {   /* back: whatever fight there was is over (a reload or the kill's revival) */
+        s_was_dead = 0;
+        s_fight = 0;
+        s_logged &= ~4u;
+    }
+    if (hp <= 0 && hp >= -100000 && !s_was_dead) { s_was_dead = 1; s_fight_death = s_fight; }
     u32 other = other_player(me);
     int solo = 0;
 
@@ -244,6 +261,10 @@ static void frame(void* user)
 
     if (!s_active) {
         if (hp > 0 || hp < -100000) { s_dead = 0; return; }
+        if (BOSS_ONLY && !solo && !s_fight_death && !s_fight) {
+            if (!(s_logged & 4u)) { s_logged |= 4u; A->log("spectate", "the player died outside a boss fight: not spectating"); }
+            return;
+        }
         if (s_dead == 0) A->log("spectate", "the player died; watching the other player in %u frames if still dead", START_DELAY);
         if (++s_dead < START_DELAY) return;
         if (!other) {
@@ -370,6 +391,18 @@ static void my_lock(des_plugin_ctx* ctx)
     s_orig_lock(ctx);
 }
 
+/* ---- the boss fight: Soulbrandt's marker flag ---- */
+static void my_flag(des_plugin_ctx* ctx)
+{
+    const uint64_t* g = A->gpr(ctx);
+    if ((u32)g[4] == FIGHT_FLAG) {
+        const int on = (u32)g[5] != 0;
+        if (on != s_fight) A->log("spectate", on ? "a boss fight began" : "the boss fight is over");
+        s_fight = on;
+    }
+    s_orig_flag(ctx);
+}
+
 static int streq(const char* a, const char* b)
 {
     while (*a && *a == *b) { a++; b++; }
@@ -401,15 +434,24 @@ EXPORT int des_plugin_init(const des_plugin_api* api)
         api->log("spectate", "could not hook the lock-on update: not used");
         return 1;
     }
+    des_game_fn flag = api->find(FLAG_SET);
+    if (BOSS_ONLY && (!flag || api->hook(flag, my_flag, &s_orig_flag) != 0)) {
+        api->unhook(lock);
+        api->unhook(map);
+        api->unhook(cam);
+        api->log("spectate", "could not hook the event flags' set (for boss fights): not used");
+        return 1;
+    }
     if (api->on_frame(frame, 0) != 0) {
+        if (BOSS_ONLY) api->unhook(flag);
         api->unhook(lock);
         api->unhook(map);
         api->unhook(cam);
         api->log("spectate", "could not ask for frame calls: not used");
         return 1;
     }
-    api->log("spectate", "v" VERSION " loaded: while you are dead in co-op, the camera follows the other player%s%s%s (%u-frame delay)",
-             FOLLOW_MAP ? ", with their surroundings and lock-on" : "", SOLO_TEST ? "; alone, the nearest enemy" : "",
+    api->log("spectate", "v" VERSION " loaded: while you are dead in co-op%s, the camera follows the other player%s%s%s (%u-frame delay)",
+             BOSS_ONLY ? " in a boss fight" : "", FOLLOW_MAP ? ", with their surroundings and lock-on" : "", SOLO_TEST ? "; alone, the nearest enemy" : "",
              TEST_KEYS ? "; F8 watch, F9 next enemy" : "", START_DELAY);
     return 0;
 }
