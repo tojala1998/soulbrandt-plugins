@@ -1,0 +1,7 @@
+profileVersion = "v1"
+
+[[supports]]
+game = "demonssouls"
+
+[[natives]]
+path = '..\plugins\btpaddles\btpaddles.dll'
